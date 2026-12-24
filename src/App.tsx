@@ -199,7 +199,7 @@ const MIDI_TEXT = {
   unsupported: 'Este navegador no puede escuchar al piano. En Android usá Chrome.',
   idle: 'Conectá el piano con el cable USB, prendelo y tocá el botón.',
   blocked: 'El navegador no dio acceso al piano. Si estás en la versión de prueba dentro de Claude es lo esperado: el piano se conecta desde la versión publicada en su propia página. Si ya estás ahí, permití los dispositivos MIDI en los permisos del sitio.',
-  waiting: 'Android no le muestra ningún piano a Chrome. Con el piano prendido y enchufado, probá la conexión directa y elegilo en la lista.',
+  waiting: 'El celular no detecta ningún piano. Si tu teléfono tiene un interruptor OTG, activalo y volvé a enchufar: en Xiaomi está en Ajustes > Más opciones de conectividad y se apaga solo a los 10 minutos. Si sigue sin aparecer, probá la conexión directa.',
   connected: 'Conectado. Tocá unas teclas para probar.',
 }
 

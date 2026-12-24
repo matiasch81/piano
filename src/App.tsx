@@ -256,7 +256,7 @@ function SettingsScreen() {
           <>
             <p aria-live="polite">Notas recibidas: {midi.held.length ? midi.held.map((n) => noteName(NAMES[n % 12], settings.naming) + (Math.floor(n / 12) - 1)).join(', ') : 'ninguna'}</p>
             <div className="mini">
-              <Keyboard marks={Object.fromEntries(held.map((n) => [n, { tone: 'mark' as const }]))} />
+              <Keyboard mini marks={Object.fromEntries(held.map((n) => [n, { tone: 'mark' as const }]))} />
             </div>
           </>
         )}

@@ -18,7 +18,8 @@ const ROOTS: Record<Quality, string[]> = {
   m: ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'],
 }
 
-export const KEYS = 24 // dos octavas, de Do a Si
+export const KEYS = 36 // tres octavas, de Do a Si
+export const KEYS_NARROW = 24 // con el celular parado entran dos sin que las teclas queden demasiado finas
 export const INVERSIONS: Inversion[] = [0, 1, 2]
 export const POSITION = ['posición fundamental', 'primera inversión', 'segunda inversión']
 export const POSITION_SHORT = ['Fundamental', '1ª inversión', '2ª inversión']
@@ -91,11 +92,17 @@ export function sameNotes(c: Chord, played: number[]): boolean {
   return got.size === 3 && voicing(c).every((n) => got.has(mod12(n)))
 }
 
-/** Trae las notas de cualquier octava al teclado de dos octavas de la pantalla. */
-export function fold(played: number[]): number[] {
+/** La misma figura en cada octava donde entra completa, de grave a aguda. */
+export function placements(c: Chord, keys: number): number[][] {
+  const base = voicing(c)
+  return Array.from({ length: Math.floor(keys / 12) }, (_, o) => base.map((n) => n + o * 12)).filter((v) => v[2] < keys)
+}
+
+/** Trae las notas de cualquier octava al teclado de la pantalla. */
+export function fold(played: number[], keys = KEYS): number[] {
   if (!played.length) return []
   const base = Math.floor(Math.min(...played) / 12) * 12
-  return played.map((n) => n - base).filter((n) => n < KEYS)
+  return played.map((n) => n - base).filter((n) => n < keys)
 }
 
 export const ALL_CHORDS: Chord[] = (['M', 'm'] as Quality[]).flatMap((quality) =>

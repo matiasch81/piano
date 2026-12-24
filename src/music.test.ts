@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_CHORDS, chordId, chordName, fold, isCorrect, KEYS, mod12, rootIndex, spell, voicedNames, voicing } from './music'
+import { ALL_CHORDS, chordId, chordName, fold, isCorrect, KEYS, KEYS_NARROW, mod12, placements, rootIndex, spell, voicedNames, voicing } from './music'
 
 describe('tarjetas', () => {
   it('son 72, sin repetidas', () => {
@@ -11,10 +11,23 @@ describe('tarjetas', () => {
       const v = voicing(c)
       expect(v[0]).toBeGreaterThanOrEqual(0)
       expect(v[0]).toBeLessThan(12)
-      expect(v[2]).toBeLessThan(KEYS)
+      expect(v[2]).toBeLessThan(KEYS_NARROW)
       expect(v[0] < v[1] && v[1] < v[2] && v[2] - v[0] < 12).toBe(true)
       expect(mod12(v[rootIndex(c)])).toBe(c.root)
     }
+  })
+  it('se ubican en cada octava donde entran completas', () => {
+    expect(placements({ root: 0, quality: 'M', inversion: 0 }, KEYS)).toEqual([[0, 4, 7], [12, 16, 19], [24, 28, 31]])
+    expect(placements({ root: 0, quality: 'M', inversion: 2 }, KEYS_NARROW)).toEqual([[7, 12, 16]])
+    for (const c of ALL_CHORDS)
+      for (const keys of [KEYS, KEYS_NARROW]) {
+        const all = placements(c, keys)
+        expect(all.length).toBeGreaterThan(0)
+        for (const v of all) {
+          expect(v[2]).toBeLessThan(keys)
+          expect(isCorrect(c, v)).toBe(true)
+        }
+      }
   })
   it('cada nombre escrito coincide con su tecla y no hay dobles alteraciones', () => {
     const pc: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }

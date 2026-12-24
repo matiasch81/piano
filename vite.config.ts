@@ -40,7 +40,11 @@ export default defineConfig(({ mode }) => {
         : VitePWA({
             registerType: 'autoUpdate',
             injectRegister: 'script',
-            workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+            workbox: {
+              globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+              globIgnores: ['sw-update.js'],
+              importScripts: ['sw-update.js'],
+            },
             manifest: {
               name: 'Inversiones de acordes',
               short_name: 'Inversiones',

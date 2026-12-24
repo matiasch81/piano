@@ -4,7 +4,7 @@ import { Practice } from './Practice'
 import { FINGERS, fold, INVERSIONS, noteName, POSITION_SHORT, rootName, type Inversion, type Quality } from './music'
 import { averageMs, buildPool, cardKey, focusReady, isMastered, parseProgress, score, type Mode } from './progress'
 import { ALL_ROOTS, importProgress, resetProgress, updateSettings, useStore } from './store'
-import { connectMidi, useMidi } from './midi'
+import { canUseUsb, connectMidi, connectUsb, useMidi } from './midi'
 
 const go = (screen: string) => (location.hash = screen)
 const useScreen = () => {
@@ -199,7 +199,7 @@ const MIDI_TEXT = {
   unsupported: 'Este navegador no puede escuchar al piano. En Android usá Chrome.',
   idle: 'Conectá el piano con el cable USB, prendelo y tocá el botón.',
   blocked: 'El navegador no dio acceso al piano. Si estás en la versión de prueba dentro de Claude es lo esperado: el piano se conecta desde la versión publicada en su propia página. Si ya estás ahí, permití los dispositivos MIDI en los permisos del sitio.',
-  waiting: 'Hay permiso, pero no aparece ningún piano. Revisá el cable y que esté prendido.',
+  waiting: 'Android no le muestra ningún piano a Chrome. Con el piano prendido y enchufado, probá la conexión directa y elegilo en la lista.',
   connected: 'Conectado. Tocá unas teclas para probar.',
 }
 
@@ -237,7 +237,20 @@ function SettingsScreen() {
         <h2>Piano por USB</h2>
         <p>{MIDI_TEXT[midi.status]}{midi.device && ` (${midi.device})`}</p>
         {midi.status !== 'unsupported' && midi.status !== 'connected' && (
-          <button className="primary" onClick={() => void connectMidi()}>Conectar piano</button>
+          <div className="chips">
+            {midi.status === 'waiting' && canUseUsb && (
+              <button className="primary" onClick={() => void connectUsb()}>Conexión directa</button>
+            )}
+            <button className={midi.status === 'waiting' && canUseUsb ? 'chip' : 'primary'} onClick={() => void connectMidi()}>
+              {midi.status === 'waiting' ? 'Buscar de nuevo' : 'Conectar piano'}
+            </button>
+          </div>
+        )}
+        {midi.report.length > 0 && (
+          <details open={midi.status === 'waiting'}>
+            <summary>Diagnóstico</summary>
+            <pre>{midi.report.join('\n')}</pre>
+          </details>
         )}
         {midi.status === 'connected' && (
           <>

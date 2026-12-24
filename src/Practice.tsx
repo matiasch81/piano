@@ -178,7 +178,7 @@ export function Practice({ onExit }: { onExit: () => void }) {
   const focusing = settings.focus && focusReady(pool, progress)
 
   return (
-    <main className={`practice ${phase}`} onClick={phase === 'right' ? next : undefined}>
+    <main className={`practice ${mode} ${phase}`} onClick={phase === 'right' ? next : undefined}>
       <header>
         <button className="quiet" onClick={onExit} aria-label="Salir de la práctica">
           Salir

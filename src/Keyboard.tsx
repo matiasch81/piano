@@ -16,6 +16,7 @@ interface Props {
 // Medidas de un piano real, en anchos de tecla blanca (23,5 mm): blanca de 150 mm de largo, negra de 13,7 x 95 mm.
 const WHITE_LENGTH = 150 / 23.5
 const BLACK_WIDTH = 13.7 / 23.5
+const BLACK_WIDTH_TOUCH = 0.62
 const BLACK_LENGTH = 95 / 150
 // Si la pantalla es ancha y baja, las teclas se acortan hasta esta proporción para llenar el ancho.
 // Punto medio entre la medida real (6,4) y el primer diseño, que las estiraba (2,7).
@@ -27,7 +28,7 @@ const allKeys = Array.from({ length: KEYS }, (_, n) => n)
 const whitesBefore = (n: number) => allKeys.slice(0, n).filter((k) => !isBlack(k)).length
 
 // Mismo corte que --whites en style.css.
-const wide = matchMedia('(min-width: 560px)')
+const wide = matchMedia('(min-width: 560px) and (min-height: 500px)')
 const onWide = (l: () => void) => {
   wide.addEventListener('change', l)
   return () => wide.removeEventListener('change', l)
@@ -47,13 +48,15 @@ export function Keyboard({ marks, onKey, count = KEYS }: Props) {
   }, [])
 
   const felt = 5
-  const kw = Math.min(size.w / whites, (size.h - felt) / WHITE_LENGTH_MIN)
+  // En el celular manda el dedo: las teclas ocupan siempre todo el ancho.
+  const phone = count < KEYS
+  const kw = phone ? size.w / whites : Math.min(size.w / whites, (size.h - felt) / WHITE_LENGTH_MIN)
   const h = Math.min(size.h, kw * WHITE_LENGTH + felt)
   const badge = Math.min(kw * 0.36, 17)
 
   const draw = (n: number) => {
     const black = isBlack(n)
-    const w = black ? kw * BLACK_WIDTH : kw
+    const w = black ? kw * (phone ? BLACK_WIDTH_TOUCH : BLACK_WIDTH) : kw
     const x = black ? (whitesBefore(n) + OFFSET[mod12(n)]) * kw - w / 2 : whitesBefore(n) * kw
     const len = black ? (h - felt) * BLACK_LENGTH : h - felt
     const m = marks[n]

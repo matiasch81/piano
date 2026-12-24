@@ -19,7 +19,7 @@ const ROOTS: Record<Quality, string[]> = {
 }
 
 export const KEYS = 36 // tres octavas, de Do a Si
-export const KEYS_NARROW = 24 // con el celular parado entran dos sin que las teclas queden demasiado finas
+export const KEYS_NARROW = 24 // en el celular, dos: con tres las teclas quedan demasiado finas para el dedo
 export const INVERSIONS: Inversion[] = [0, 1, 2]
 export const POSITION = ['posición fundamental', 'primera inversión', 'segunda inversión']
 export const POSITION_SHORT = ['Fundamental', '1ª inversión', '2ª inversión']

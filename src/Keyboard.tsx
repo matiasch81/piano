@@ -11,15 +11,15 @@ interface Props {
   marks: Record<number, KeyMark>
   onKey?: (n: number) => void
   count?: number
-  mini?: boolean // solo para mirar: no hace falta que se pueda tocar con el dedo
 }
 
 // Medidas de un piano real, en anchos de tecla blanca (23,5 mm): blanca de 150 mm de largo, negra de 13,7 x 95 mm.
 const WHITE_LENGTH = 150 / 23.5
 const BLACK_WIDTH = 13.7 / 23.5
 const BLACK_LENGTH = 95 / 150
-// En pantallas muy bajas se acortan las teclas antes que hacerlas más angostas que esto, para poder tocarlas con el dedo.
-const MIN_TOUCH = 30
+// Si la pantalla es ancha y baja, las teclas se acortan hasta esta proporción para llenar el ancho.
+// Punto medio entre la medida real (6,4) y el primer diseño, que las estiraba (2,7).
+const WHITE_LENGTH_MIN = 4.5
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 // Corrimiento de cada negra respecto de la unión entre blancas, como en un piano real.
 const OFFSET: Record<number, number> = { 1: -0.09, 3: 0.09, 6: -0.12, 8: 0, 10: 0.12 }
@@ -34,7 +34,7 @@ const onWide = (l: () => void) => {
 }
 export const useKeyCount = () => useSyncExternalStore(onWide, () => (wide.matches ? KEYS : KEYS_NARROW))
 
-export function Keyboard({ marks, onKey, count = KEYS, mini }: Props) {
+export function Keyboard({ marks, onKey, count = KEYS }: Props) {
   const keys = allKeys.slice(0, count)
   const whites = (count / 12) * 7
   const box = useRef<HTMLDivElement>(null)
@@ -47,7 +47,7 @@ export function Keyboard({ marks, onKey, count = KEYS, mini }: Props) {
   }, [])
 
   const felt = 5
-  const kw = Math.min(size.w / whites, Math.max((size.h - felt) / WHITE_LENGTH, mini ? 0 : MIN_TOUCH))
+  const kw = Math.min(size.w / whites, (size.h - felt) / WHITE_LENGTH_MIN)
   const h = Math.min(size.h, kw * WHITE_LENGTH + felt)
   const badge = Math.min(kw * 0.36, 17)
 

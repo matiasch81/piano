@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Keyboard, type KeyMark } from './Keyboard'
+import { Keyboard, useKeyCount, type KeyMark } from './Keyboard'
 import {
-  chordName, FINGERS, fold, isCorrect, KEYS, noteName, POSITION, ROOT_CLUE, rootIndex, rootName, sameNotes, voicedNames, voicing,
+  chordName, FINGERS, fold, isCorrect, noteName, placements, POSITION, ROOT_CLUE, rootIndex, rootName, sameNotes, voicedNames,
   type Naming, type Quality,
 } from './music'
 import { buildPool, cardKey, Dealer, focusReady, record, type Card } from './progress'
@@ -10,7 +10,7 @@ import { getMidi, subscribeMidi, useMidi } from './midi'
 
 interface Turn {
   card: Card
-  octave: number // corre la figura una octava cuando entra, para que no salga siempre en el mismo lugar
+  place: number // de 0 a 1: en cuál de las octavas donde entra aparece la figura
   phase: 'ask' | 'right' | 'wrong'
   root: number | null
   quality: Quality | null
@@ -23,13 +23,13 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 export function Practice({ onExit }: { onExit: () => void }) {
   const { settings, progress } = useStore()
   const midi = useMidi()
+  const keyCount = useKeyCount()
   const pool = useMemo(() => buildPool(settings.modes, settings.filters), [])
   const dealer = useMemo(() => new Dealer(pool), [])
   const deal = useCallback((): Turn => {
     const { progress, settings } = getState()
     const card = dealer.next(progress, settings.focus, settings.limitMs)
-    const fits = voicing(card.chord)[2] + 12 < KEYS
-    return { card, octave: fits && Math.random() < 0.5 ? 12 : 0, phase: 'ask', root: null, quality: null, picked: [], note: '' }
+    return { card, place: Math.random(), phase: 'ask', root: null, quality: null, picked: [], note: '' }
   }, [])
 
   const [turn, setTurn] = useState<Turn>(deal)
@@ -61,11 +61,11 @@ export function Practice({ onExit }: { onExit: () => void }) {
     navigator.vibrate?.(ok ? 20 : [40, 60, 40])
   }, [])
 
-  const judge = useCallback((played: number[], at: number) => {
+  const judge = useCallback((played: number[], at: number, shown = played) => {
     const c = live.current.card.chord
     const ok = isCorrect(c, played)
     answer(ok, at, {
-      picked: fold(played),
+      picked: shown,
       note: ok ? '' : sameNotes(c, played) ? 'Las notas están bien, pero es otra inversión.' : 'Hay notas que no son de este acorde.',
     })
   }, [])
@@ -89,7 +89,7 @@ export function Practice({ onExit }: { onExit: () => void }) {
         const t = live.current
         if (t.phase === 'ask') {
           waitRelease.current = true
-          judge(held, at)
+          judge(held, at, fold(held))
         } else if (t.phase === 'wrong' && isCorrect(t.card.chord, held)) {
           waitRelease.current = true
           next()
@@ -126,6 +126,11 @@ export function Practice({ onExit }: { onExit: () => void }) {
     }
   }, [])
 
+  // Al parar el celular desaparece la octava aguda: lo marcado ahí no puede seguir contando.
+  useEffect(() => {
+    setTurn((t) => (t.phase === 'ask' ? { ...t, picked: t.picked.filter((n) => n < keyCount) } : t))
+  }, [keyCount])
+
   const chooseId = (part: { root?: number; quality?: Quality }) => {
     const t = { ...turn, ...part }
     if (t.root === null || t.quality === null) return setTurn(t)
@@ -148,17 +153,16 @@ export function Practice({ onExit }: { onExit: () => void }) {
 
   // Marcas del teclado
   const marks: Record<number, KeyMark> = {}
-  const shape = voicing(chord).map((n) => n + turn.octave)
+  const options = placements(chord, keyCount)
+  const shape = options[Math.floor(turn.place * options.length)]
   if (phase === 'ask') {
-    const shown = mode === 'id' ? shape : turn.picked.length ? turn.picked : fold(midi.held)
+    const shown = mode === 'id' ? shape : turn.picked.length ? turn.picked : fold(midi.held, keyCount)
     shown.forEach((n) => (marks[n] = { tone: 'mark' }))
   } else {
     // Al corregir, la figura aparece cerca de donde tocó.
     let at = shape
     if (mode === 'play') {
-      const base = voicing(chord)
-      const options = base[2] + 12 < KEYS ? [base, base.map((n) => n + 12)] : [base]
-      const low = Math.min(...turn.picked, KEYS)
+      const low = Math.min(...turn.picked)
       at = options.sort((a, b) => Math.abs(a[0] - low) - Math.abs(b[0] - low))[0]
       if (phase === 'wrong') turn.picked.forEach((n) => (marks[n] = { tone: 'bad' }))
     }
@@ -245,7 +249,7 @@ export function Practice({ onExit }: { onExit: () => void }) {
         )}
       </section>
 
-      <Keyboard marks={marks} onKey={mode === 'play' && phase === 'ask' ? toggle : undefined} />
+      <Keyboard count={keyCount} marks={marks} onKey={mode === 'play' && phase === 'ask' ? toggle : undefined} />
     </main>
   )
 }

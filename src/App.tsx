@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Keyboard } from './Keyboard'
 import { Practice } from './Practice'
+import { Piece } from './Piece'
 import { FINGERS, fold, INVERSIONS, noteName, POSITION_SHORT, rootName, type Inversion, type Quality } from './music'
 import { averageMs, buildPool, cardKey, focusReady, isMastered, parseProgress, score, type Mode } from './progress'
 import { ALL_ROOTS, importProgress, resetProgress, updateSettings, useStore } from './store'
@@ -21,6 +22,7 @@ const useScreen = () => {
 export function App() {
   const screen = useScreen()
   if (screen === 'practica') return <Practice onExit={() => go('inicio')} />
+  if (screen === 'pieza') return <Piece onExit={() => go('inicio')} />
   if (screen === 'progreso') return <ProgressScreen />
   if (screen === 'ajustes') return <SettingsScreen />
   return <Home />
@@ -98,6 +100,11 @@ function Home() {
           )
         })}
       </div>
+
+      <button className="start song" onClick={() => go('pieza')}>
+        <strong>Clair de Lune</strong>
+        <span>Piloto: compases 1 a 8, en fragmentos de dos, lento, en loop y por mano</span>
+      </button>
 
       <section className="filters">
         <h2>Qué practicar: {count} {count === 1 ? 'figura' : 'figuras'}</h2>

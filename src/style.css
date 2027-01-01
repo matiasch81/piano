@@ -58,6 +58,8 @@ button:disabled { opacity: .55; cursor: default; }
 .black .body { fill: #120c17; }
 .black .shine { fill: #33293b; transition: fill .12s; }
 .mark .body, .black.mark .shine { fill: var(--mark); }
+.held .body, .black.held .shine { fill: #4f7f9b; }
+.white.held .body { fill: #b9dcec; }
 .root .body, .black.root .shine { fill: var(--root); }
 .good .body, .black.good .shine { fill: var(--good); }
 .bad .body, .black.bad .shine { fill: var(--bad); }
@@ -129,5 +131,30 @@ pre { margin: 0; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; 
   .practice.play > header .tally { grid-area: 1 / 3; align-self: center; color: var(--soft); padding-right: 12px; }
   .practice.play .panel { grid-area: 1 / 2; padding: 0 12px; }
   .practice.play .keyboard { grid-area: 2 / 1 / auto / -1; }
+}
+
+/* Clair de Lune: fragmentos en loop */
+.practice.piece { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); gap: 6px; padding-top: 4px; }
+.practice.piece > header { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 0; }
+.piece .chip, .piece .primary { min-height: 40px; padding: 0 12px; }
+.piece .panel { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding-bottom: 0; }
+.now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.now strong { font-size: 24px; line-height: 1.1; }
+.now span { color: var(--soft); font-variant-numeric: tabular-nums; }
+.piece .controls { flex-wrap: nowrap; }
+.pulses, .locator { grid-column: 1 / -1; width: 100%; }
+.pulses { display: flex; gap: 3px; height: 8px; }
+.pulses i { flex-basis: 0; background: var(--line); border-radius: 3px; }
+.pulses .rest { background: var(--raise); }
+.pulses .bar { margin-left: 8px; }
+.pulses b { display: block; height: 100%; border-radius: 3px; background: var(--mark); }
+.locator { display: block; height: 12px; }
+.locator rect { fill: #5b4a69; }
+.locator .seen { fill: #f7f2ea; }
+.locator .middle { fill: var(--root); }
+@media (orientation: portrait) and (max-width: 700px) {
+  .practice.piece { align-content: start; grid-template-rows: auto auto min(100% - 260px, 100vw / var(--whites) * 6.4 + 5px); }
+  .piece .panel { grid-template-columns: minmax(0, 1fr); }
+  .now { min-height: 58px; flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

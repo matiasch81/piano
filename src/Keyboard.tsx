@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { isBlack, KEYS, KEYS_NARROW, mod12, noteName } from './music'
 
-export type Tone = 'mark' | 'root' | 'good' | 'bad'
+export type Tone = 'mark' | 'held' | 'root' | 'good' | 'bad'
 export interface KeyMark {
   tone: Tone
   finger?: number

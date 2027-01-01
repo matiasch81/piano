@@ -103,7 +103,7 @@ function Home() {
 
       <button className="start song" onClick={() => go('pieza')}>
         <strong>Clair de Lune</strong>
-        <span>Piloto: compases 1 a 8, en fragmentos de dos, lento, en loop y por mano</span>
+        <span>Piloto: compases 1 a 8 con sonido, las dos manos a la vista, lento y en loop</span>
       </button>
 
       <section className="filters">
@@ -326,6 +326,12 @@ function SettingsScreen() {
           Sumar
         </button>
         <p role="status">{message}</p>
+      </section>
+      <section>
+        <h2>Créditos</h2>
+        <p className="hint">
+          Sonido: Salamander Grand Piano, de Alexander Holm, licencia CC BY 3.0, recortado y pasado a mono. Notas de Clair de Lune: transcripción de Keith OHara para Mutopia, dominio público.
+        </p>
       </section>
     </main>
   )

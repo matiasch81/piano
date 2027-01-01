@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => {
             registerType: 'autoUpdate',
             injectRegister: 'script',
             workbox: {
-              globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+              globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp3}'],
               globIgnores: ['sw-update.js'],
               importScripts: ['sw-update.js'],
             },

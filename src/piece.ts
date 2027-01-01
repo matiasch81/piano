@@ -58,36 +58,60 @@ function parse(bars: string[]): PieceNote[] {
 
 export const NOTES: Record<Hand, PieceNote[]> = { right: parse(SCORE.right), left: parse(SCORE.left) }
 
+export const HANDS: Hand[] = ['right', 'left']
+export type Bars = readonly [first: number, last: number]
+/** Las dos manos de la obra entera, para estudiarla por partes o escucharla de corrido. */
+export const RANGES: Bars[] = [...FRAGMENTS, [1, BARS]]
+
 export interface Step {
   at: number // en corcheas desde el comienzo de la obra
   length: number
+  right: Touch
+  left: Touch
+}
+export interface Touch {
   struck: PieceNote[]
   held: PieceNote[]
 }
 
-/** Cada momento de un fragmento en que cambia lo que hace la mano. Al empezar un compás siempre hay un paso. */
-export function stepsOf(hand: Hand, fragment: number): Step[] {
-  const [first, last] = FRAGMENTS[fragment]
+/** Cada momento en que cambia lo que hace alguna de las manos pedidas. Al empezar un compás siempre hay uno. */
+export function stepsOf([first, last]: Bars, hands: Hand[] = HANDS): Step[] {
   const from = (first - 1) * PULSES
   const to = last * PULSES
-  const notes = NOTES[hand].filter((n) => n.start < to && n.start + n.length > from)
-  const times = [...new Set([from, from + PULSES, ...notes.flatMap((n) => [n.start, n.start + n.length])])]
-    .filter((t) => t >= from && t < to)
-    .sort((a, b) => a - b)
-  return times.map((at, i) => ({
-    at,
-    length: (times[i + 1] ?? to) - at,
-    struck: notes.filter((n) => n.start === at),
-    held: notes.filter((n) => n.start < at && n.start + n.length > at),
-  }))
+  const bars = Array.from({ length: last - first + 1 }, (_, i) => from + i * PULSES)
+  const edges = hands.flatMap((h) => NOTES[h].flatMap((n) => [n.start, n.start + n.length]))
+  const times = [...new Set([...bars, ...edges])].filter((t) => t >= from && t < to).sort((a, b) => a - b)
+  const touch = (h: Hand, at: number): Touch => ({
+    struck: NOTES[h].filter((n) => n.start === at),
+    held: NOTES[h].filter((n) => n.start < at && n.start + n.length > at),
+  })
+  return times.map((at, i) => ({ at, length: (times[i + 1] ?? to) - at, right: touch('right', at), left: touch('left', at) }))
 }
 
-/** Do más grave de las dos octavas donde entra todo el fragmento. */
-export function windowStart(hand: Hand, fragment: number): number {
-  const all = stepsOf(hand, fragment).flatMap((s) => [...s.struck, ...s.held]).map((n) => n.midi)
-  const low = Math.floor(Math.min(...all) / 12) * 12
-  // Si todo entra en la octava aguda, se muestra también la de abajo, que suele tener el Do central.
-  return low > 60 ? low - 12 : low
+const isWhite = (n: number) => ![1, 3, 6, 8, 10].includes(n % 12)
+export const whitesIn = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i).filter(isWhite).length
+
+/**
+ * Parte del teclado donde entran las dos manos. Empieza en Do o Fa y termina en Mi o Si, para que se
+ * reconozcan los grupos de negras. En pantallas anchas son tres octavas desde un Do, si alcanza.
+ */
+export function windowOf(bars: Bars, wide: boolean): { from: number; count: number } {
+  const all = stepsOf(bars).flatMap((s) => HANDS.flatMap((h) => [...s[h].struck, ...s[h].held])).map((n) => n.midi)
+  const low = Math.min(...all)
+  let high = Math.max(...all)
+  if (wide) {
+    const from = Math.floor(low / 12) * 12
+    if (high < from + 24) return { from: from - 12, count: 36 }
+    if (high < from + 36) return { from, count: 36 }
+  }
+  const down = (n: number) => {
+    while (![0, 5].includes(n % 12)) n--
+    return n
+  }
+  while (![4, 11].includes(high % 12)) high++
+  let from = down(low)
+  while (whitesIn(from, high - from + 1) < 14) from = down(from - 1)
+  return { from, count: high - from + 1 }
 }
 
 export const barOf = (at: number) => Math.floor(at / PULSES) + 1

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Keyboard } from './Keyboard'
 import { Practice } from './Practice'
+import { Piece } from './Piece'
 import { FINGERS, fold, INVERSIONS, noteName, POSITION_SHORT, rootName, type Inversion, type Quality } from './music'
 import { averageMs, buildPool, cardKey, focusReady, isMastered, parseProgress, score, type Mode } from './progress'
 import { ALL_ROOTS, importProgress, resetProgress, updateSettings, useStore } from './store'
@@ -21,6 +22,7 @@ const useScreen = () => {
 export function App() {
   const screen = useScreen()
   if (screen === 'practica') return <Practice onExit={() => go('inicio')} />
+  if (screen === 'pieza') return <Piece onExit={() => go('inicio')} />
   if (screen === 'progreso') return <ProgressScreen />
   if (screen === 'ajustes') return <SettingsScreen />
   return <Home />
@@ -98,6 +100,11 @@ function Home() {
           )
         })}
       </div>
+
+      <button className="start song" onClick={() => go('pieza')}>
+        <strong>Clair de Lune</strong>
+        <span>La obra entera, de a dos compases, con sonido, las dos manos a la vista, lento y en loop</span>
+      </button>
 
       <section className="filters">
         <h2>Qué practicar: {count} {count === 1 ? 'figura' : 'figuras'}</h2>
@@ -319,6 +326,12 @@ function SettingsScreen() {
           Sumar
         </button>
         <p role="status">{message}</p>
+      </section>
+      <section>
+        <h2>Créditos</h2>
+        <p className="hint">
+          Sonido: Salamander Grand Piano, de Alexander Holm, licencia CC BY 3.0, recortado y pasado a mono. Notas de Clair de Lune: transcripción de Keith OHara para Mutopia, dominio público, corregida con la edición de 1905. Dedos y pedal: sugerencia.
+        </p>
       </section>
     </main>
   )

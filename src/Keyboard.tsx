@@ -90,10 +90,10 @@ export function Keyboard({ marks, onKey, count = KEYS, from = 0, fill = count < 
       >
         <rect className="body" x={x + (black ? 0 : 0.75)} y={felt - 4} width={Math.max(0, w - (black ? 0 : 1.5))} height={Math.max(0, len + 4)} rx={black ? 3 : 5} />
         {black && <rect className="shine" x={x + w * 0.16} y={felt} width={w * 0.68} height={Math.max(0, len - len * 0.11)} rx={2} />}
-        {n === middle && (
+        {n === middle && (kw >= 28 || !m?.label) && (
           <text className="middle-c" x={cx} y={felt + len * 0.72} fontSize={Math.max(9, Math.min(kw * 0.3, 14))}>
             <tspan x={cx}>Do</tspan>
-            <tspan x={cx} dy="1em">cent.</tspan>
+            {kw >= 24 && <tspan x={cx} dy="1em">cent.</tspan>}
           </text>
         )}
         {m?.label && (

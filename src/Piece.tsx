@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, useKeyCount, type KeyMark } from './Keyboard'
 import { isBlack, KEYS, noteName } from './music'
-import { barOf, HANDS, NOTES, PULSES, pulseText, RANGES, stepsOf, windowOf, type Hand } from './piece'
+import { barOf, BLOCKS, fragmentsOf, HANDS, notesIn, PULSES, pulseText, stepsOf, viewOf, type Bars, type Hand, type PieceNote } from './piece'
 import { loadPiano, playNote, release, wakeAudio } from './sound'
 import { useStore } from './store'
 
@@ -13,12 +13,15 @@ const SPEEDS = [
   { name: 'Lento', s: 0.9 },
   { name: 'Medio', s: 0.5 },
 ]
-const HAND_NAME: Record<Hand, string> = { right: 'Derecha', left: 'Izquierda' }
+const HAND_NAME: Record<Focus, [short: string, full: string]> = { left: ['Izq.', 'Mano izquierda'], both: ['Las dos', 'Las dos manos'], right: ['Der.', 'Mano derecha'] }
 const FIRST_KEY = 21 // el piano de 88 teclas va de La 0 a Do 8
 const LAST_KEY = 108
 const MIDDLE_C = 60
 const LOUD = 0.8
 const SOFT = 0.3 // la mano que no se practica acompaña más bajo
+/** Los acordes de muchas notas se bajan un poco para que no saturen. */
+const fit = (notes: number) => (notes > 4 ? (4 / notes) ** 0.75 : 1)
+const TICKS = 4 // partes de un pulso: alcanza para las semicorcheas y la apoyatura del compás 18
 const AHEAD = 0.2 // segundos de sonido que se programan por adelantado
 
 /** El piano entero en miniatura: qué parte se está viendo y dónde queda el Do central. */
@@ -37,25 +40,30 @@ export function Piece({ onExit }: { onExit: () => void }) {
   const { settings } = useStore()
   const wide = useKeyCount() === KEYS
   const [focus, setFocus] = useState<Focus>('both')
-  const [range, setRange] = useState(0)
-  const [half, setHalf] = useState(0) // medios pulsos desde el comienzo del fragmento
+  const [block, setBlock] = useState(0)
+  const [part, setPart] = useState(0) // fragmento de dos compases, o el bloque entero después del último
+  const [pos, setPos] = useState(0) // partes de pulso desde el comienzo de lo elegido
   const [speed, setSpeed] = useState(1)
   const [playing, setPlaying] = useState(false)
   const [sound, setSound] = useState(true)
   const [audio, setAudio] = useState<'loading' | 'ready' | 'none'>('loading')
 
-  const bars = RANGES[range]
+  const parts = useMemo(() => [...fragmentsOf(BLOCKS[block]), BLOCKS[block]], [block])
+  const bars: Bars = parts[part]
   const start = (bars[0] - 1) * PULSES
   const pulses = (bars[1] - bars[0] + 1) * PULSES
   const steps = useMemo(() => stepsOf(bars), [bars])
-  const now = start + half / 2
+  const now = start + pos / TICKS
+  const bar = barOf(now)
+  const rows = useMemo(() => HANDS.map((h) => ({ h, steps: stepsOf(bars, [h]) })), [bars])
+  const view = useMemo(() => viewOf(bars, bar, wide), [bars, bar, wide])
   const index = steps.filter((s) => s.at <= now).length - 1
   const step = steps[index]
 
   const volume = (h: Hand) => (!sound ? 0 : focus === 'both' || focus === h ? LOUD : SOFT)
   // El loop lee siempre lo último: cambiar de mano o apagar el sonido no lo corta.
-  const live = useRef({ half, volume })
-  live.current = { half, volume }
+  const live = useRef({ pos, volume })
+  live.current = { pos, volume }
 
   useEffect(() => {
     let gone = false
@@ -69,9 +77,10 @@ export function Piece({ onExit }: { onExit: () => void }) {
   // El reloj del audio manda también sobre lo que se ve, para que tecla y sonido vayan juntos.
   useEffect(() => {
     if (!playing) return
-    const size = pulses * 2
-    const tick = SPEEDS[speed].s / 2
-    const first = live.current.half
+    const size = pulses * TICKS
+    const tick = SPEEDS[speed].s / TICKS
+    const first = live.current.pos
+    const score = HANDS.flatMap((hand) => notesIn(bars, hand).map((n) => ({ ...n, hand })))
     let gone = false
     let timer: ReturnType<typeof setInterval> | undefined
     void wakeAudio().then((ctx) => {
@@ -82,17 +91,14 @@ export function Piece({ onExit }: { onExit: () => void }) {
       const run = () => {
         for (; t0 + next * tick < clock() + AHEAD; next++) {
           const h = (first + next) % size
-          const at = start + h / 2
-          for (const hand of HANDS)
-            for (const n of NOTES[hand]) {
-              const end = Math.min(n.start + n.length, start + pulses)
-              // Al arrancar y en cada vuelta también suena lo que viene ligado de antes.
-              const begins = n.start === at || ((next === 0 || h === 0) && n.start < at && end > at)
-              if (begins) playNote(n.midi, live.current.volume(hand), t0 + next * tick, (end - at) * tick * 2)
-            }
+          const at = start + h / TICKS
+          const end = (n: PieceNote) => Math.min(n.start + n.ring, start + pulses)
+          // Al arrancar y en cada vuelta también suena lo que viene de antes.
+          const begin = score.filter((n) => n.start === at || ((next === 0 || h === 0) && n.start < at && end(n) > at))
+          for (const n of begin) playNote(n.midi, live.current.volume(n.hand) * fit(begin.length), t0 + next * tick, (end(n) - at) * tick * TICKS)
         }
         const seen = Math.floor((clock() - (ctx?.outputLatency || 0) - t0) / tick)
-        setHalf((first + Math.max(0, seen)) % size)
+        setPos((first + Math.max(0, seen)) % size)
       }
       run()
       timer = setInterval(run, 25)
@@ -102,7 +108,7 @@ export function Piece({ onExit }: { onExit: () => void }) {
       clearInterval(timer)
       release()
     }
-  }, [playing, start, pulses, speed])
+  }, [playing, bars, start, pulses, speed])
 
   // El celular está en el atril: la pantalla no se puede apagar mientras corre el loop.
   useEffect(() => {
@@ -131,13 +137,22 @@ export function Piece({ onExit }: { onExit: () => void }) {
   const move = async (by: number) => {
     setPlaying(false)
     const to = steps[(index + by + steps.length) % steps.length]
-    setHalf((to.at - start) * 2)
+    setPos((to.at - start) * TICKS)
     if (!(await wakeAudio())) return
-    release(HANDS.flatMap((h) => to[h].held.map((n) => n.midi)))
-    for (const h of HANDS) for (const n of to.at === start ? [...to[h].struck, ...to[h].held] : to[h].struck) playNote(n.midi, volume(h))
+    release(HANDS.flatMap((h) => [...to[h].held, ...to[h].pedal].map((n) => n.midi)))
+    const begin = HANDS.flatMap((h) => (to.at === start ? [...to[h].struck, ...to[h].held, ...to[h].pedal] : to[h].struck).map((n) => ({ n, h })))
+    for (const { n, h } of begin) playNote(n.midi, volume(h) * fit(begin.length))
   }
 
-  const view = windowOf(bars, wide)
+  const choose = (b: number, p: number) => {
+    setBlock(b)
+    setPart(p)
+    setPos(0)
+    live.current.pos = 0
+    release()
+  }
+
+  const pedal = HANDS.some((h) => step[h].pedal.length)
   const marks: Record<number, KeyMark> = {}
   for (const h of HANDS) {
     const dim = focus !== 'both' && focus !== h
@@ -146,7 +161,7 @@ export function Piece({ onExit }: { onExit: () => void }) {
       marks[n.midi] = { tone: h, dim, finger: dim ? undefined : n.finger, label: dim ? undefined : noteName(n.name, settings.naming) }
   }
 
-  // Mientras corre se cuentan pulsos enteros; el "entre 5 y 6" solo aparece cuando ahí entra una nota.
+  // Mientras corre se cuentan pulsos enteros; el "5½" solo aparece cuando ahí entra una nota.
   const counted = now === step.at ? now : Math.floor(now)
   const names = (h: Hand) => {
     const { struck, held } = step[h]
@@ -160,26 +175,20 @@ export function Piece({ onExit }: { onExit: () => void }) {
         <button className="quiet" onClick={onExit}>Salir</button>
         <div className="chips" role="group" aria-label="Mano que practicás">
           {(['left', 'both', 'right'] as Focus[]).map((h) => (
-            <button key={h} className={`chip ${h}`} aria-pressed={focus === h} onClick={() => setFocus(h)}>
-              {h === 'both' ? 'Las dos' : HAND_NAME[h]}
+            <button key={h} className={`chip ${h}`} aria-pressed={focus === h} aria-label={HAND_NAME[h][1]} onClick={() => setFocus(h)}>
+              {HAND_NAME[h][0]}
             </button>
           ))}
         </div>
-        <div className="chips" role="group" aria-label="Compases">
-          {RANGES.map(([a, b], i) => (
-            <button
-              key={i}
-              className="chip"
-              aria-pressed={range === i}
-              aria-label={`Compases ${a} a ${b}`}
-              onClick={() => {
-                setRange(i)
-                setHalf(0)
-                live.current.half = 0
-                release()
-              }}
-            >
-              {a}-{b}
+        <div className="chips parts" role="group" aria-label="Compases">
+          <select value={block} aria-label="Bloque de ocho compases" onChange={(e) => choose(+e.target.value, 0)}>
+            {BLOCKS.map(([a, b], i) => (
+              <option key={a} value={i}>{a} a {b}</option>
+            ))}
+          </select>
+          {parts.map(([a, b], i) => (
+            <button key={a + '-' + b} className="chip" aria-pressed={part === i} aria-label={`Compases ${a} a ${b}`} onClick={() => choose(block, i)}>
+              {i < parts.length - 1 ? `${a}-${b}` : 'Los 8'}
             </button>
           ))}
         </div>
@@ -189,7 +198,7 @@ export function Piece({ onExit }: { onExit: () => void }) {
         <div className="now" aria-live={playing ? 'off' : 'polite'}>
           <p className="left">Izq. {names('left')}</p>
           <p className="right">Der. {names('right')}</p>
-          <p className="where">Compás {barOf(now)}, pulso {pulseText(counted)}</p>
+          <p className="where">Compás {bar}, pulso {pulseText(counted)}{pedal && <i> pedal</i>}</p>
         </div>
         <div className="chips controls">
           <button className="chip" onClick={() => void move(-1)} aria-label="Paso anterior">◀</button>
@@ -213,19 +222,19 @@ export function Piece({ onExit }: { onExit: () => void }) {
           </button>
         </div>
         <div className="timeline" aria-hidden="true">
-          {HANDS.map((h) => (
+          {rows.map(({ h, steps }) => (
             <div key={h} className={`${h} ${focus !== 'both' && focus !== h ? 'dim' : ''}`}>
-              {stepsOf(bars, [h]).map((s) => (
+              {steps.map((s) => (
                 <i key={s.at} className={s[h].struck.length ? 'note' : s[h].held.length ? 'tied' : ''} style={{ flexGrow: s.length }} />
               ))}
             </div>
           ))}
-          <b style={{ left: `${(half / 2 / pulses) * 100}%` }} />
+          <b style={{ left: `${(pos / TICKS / pulses) * 100}%` }} />
         </div>
         <Locator from={view.from} count={view.count} />
       </section>
 
-      <Keyboard {...view} fill={!wide} middle={MIDDLE_C} marks={marks} title={`Teclado con las dos manos, compás ${barOf(now)}`} />
+      <Keyboard {...view} fill={!wide} middle={MIDDLE_C} marks={marks} title={`Teclado con las dos manos, compás ${bar}`} />
     </main>
   )
 }
